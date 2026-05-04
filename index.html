@@ -1,15 +1,17 @@
-
-
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RK TRADING | Nexus Admin Panel</title>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Highcharts Libraries for Map -->
+    <script src="https://code.highcharts.com/maps/highmaps.js"></script>
+    <script src="https://code.highcharts.com/maps/modules/data.js"></script>
+    <script src="https://code.highcharts.com/mapdata/custom/world.js"></script>
+
     <style>
         :root { --bg: #0d1117; --sidebar: #010409; --card: #161b22; --border: #30363d; --accent: #238636; --text: #c9d1d9; }
         body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
@@ -32,6 +34,10 @@
         .stat-card h3 { margin: 0; font-size: 0.7rem; color: #8b949e; text-transform: uppercase; }
         .stat-card p { margin: 8px 0 0; font-size: 1.5rem; font-weight: bold; color: #58a6ff; }
 
+        /* Map Container */
+        .map-wrapper { background: var(--card); padding: 20px; border-radius: 10px; border: 1px solid var(--border); margin-top: 20px; min-height: 400px; }
+        #map-container { width: 100%; height: 400px; }
+
         /* Table Styles */
         .table-container { background: var(--card); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
         table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
@@ -39,18 +45,16 @@
         td { padding: 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
         tr:hover td { background: rgba(88, 166, 255, 0.04); }
 
-        /* COMPACT MODAL - Optimized */
+        /* MODAL Styles */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(4px); }
         .modal { background: var(--card); width: 380px; border-radius: 12px; border: 1px solid var(--border); padding: 20px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); }
         .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-        
         .input-group { margin-bottom: 10px; }
         .input-group label { display: block; margin-bottom: 4px; color: #8b949e; font-size: 0.75rem; font-weight: 500; }
         .settings-input { width: 100%; padding: 8px 10px; background: #0d1117; border: 1px solid var(--border); color: #c9d1d9; border-radius: 6px; font-size: 0.82rem; box-sizing: border-box; }
         .settings-input:focus { border-color: #58a6ff; outline: none; }
         .settings-input:disabled { opacity: 0.6; cursor: not-allowed; border-style: dashed; }
 
-        /* Buttons */
         .btn-primary { background: #238636; color: white; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
         .btn-del { background: transparent; color: #f85149; border: 1px solid #f85149; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
         .btn-del:hover { background: #f85149; color: white; }
@@ -64,26 +68,19 @@
 
 <div id="notif-container"></div>
 
-<!-- COMPACT & CENTERED MODAL -->
 <div class="modal-overlay" id="userModal">
     <div class="modal">
         <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
             <h5 style="margin:0; color:#58a6ff; font-size: 0.95rem;"><i class="fa fa-user-circle"></i> User Details</h5>
             <button onclick="closeModal()" style="background:none; border:none; color:#8b949e; cursor:pointer;"><i class="fa fa-times"></i></button>
         </div>
-        
         <input type="hidden" id="m-uid">
-        
         <div class="modal-grid">
             <div class="input-group"><label>First Name</label><input type="text" id="m-fname" class="settings-input" disabled></div>
             <div class="input-group"><label>Last Name</label><input type="text" id="m-lname" class="settings-input" disabled></div>
-            
-            <!-- NEW FIELDS: COUNTRY & JOINED DATE -->
             <div class="input-group"><label>Country</label><input type="text" id="m-country" class="settings-input" disabled></div>
             <div class="input-group"><label>Joined Date</label><input type="text" id="m-created" class="settings-input" disabled></div>
-
             <div class="input-group" style="grid-column: span 2;"><label>Email Address</label><input type="text" id="m-email" class="settings-input" disabled></div>
-            
             <div class="input-group">
                 <label style="color:#238636">Tier Status</label>
                 <select id="m-status" class="settings-input" style="border-color:#238636" onchange="quickUpdate('status', this.value)">
@@ -96,13 +93,11 @@
                     <option value="Pending">Pending</option><option value="Success">Success</option>
                 </select>
             </div>
-
             <div class="input-group"><label>Phone</label><input type="text" id="m-phone" class="settings-input" disabled></div>
             <div class="input-group"><label>Expiry</label><input type="date" id="m-expiry" class="settings-input" disabled></div>
             <div class="input-group" style="grid-column: span 2;"><label>Hardware ID (HWID)</label><input type="text" id="m-hwid" class="settings-input" disabled></div>
             <div class="input-group" style="grid-column: span 2;"><label>License Key</label><input type="text" id="m-lkey" class="settings-input" disabled></div>
         </div>
-
         <div style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center; padding-top: 15px; border-top: 1px solid var(--border);">
             <button class="btn-del" onclick="deleteUserFromModal()" title="Delete User"><i class="fa fa-trash-alt"></i></button>
             <div style="display:flex; gap:8px;">
@@ -128,6 +123,11 @@
             <div class="stat-card"><h3>Silver</h3><p id="c-silver">0</p></div>
             <div class="stat-card"><h3>Gold</h3><p id="c-gold">0</p></div>
             <div class="stat-card"><h3>Platinum</h3><p id="c-platinum">0</p></div>
+        </div>
+        
+        <!-- MAP SECTION -->
+        <div class="map-wrapper">
+            <div id="map-container"></div>
         </div>
     </div>
 
@@ -174,6 +174,8 @@
         document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
         document.getElementById(id).classList.add('active');
         event.currentTarget.classList.add('active');
+        // Refresh map when switching to dash
+        if(id === 'dash-tab') renderMap();
     }
 
     function notify(msg) {
@@ -183,6 +185,41 @@
         n.innerText = msg;
         container.appendChild(n);
         setTimeout(() => n.remove(), 3000);
+    }
+
+    // MAP RENDERING FUNCTION
+    function renderMap() {
+        if (!cachedUsers.length) return;
+
+        const counts = {};
+        cachedUsers.forEach(u => {
+            if (u.country) {
+                const name = u.country.trim();
+                counts[name] = (counts[name] || 0) + 1;
+            }
+        });
+
+        const mapData = Object.keys(counts).map(c => ({ name: c, value: counts[c] }));
+
+        Highcharts.mapChart('map-container', {
+            chart: { backgroundColor: 'transparent' },
+            title: { text: 'NEXUS GLOBAL REACH', style: { color: '#58a6ff', fontSize: '14px' } },
+            credits: { enabled: false },
+            mapNavigation: { enabled: true },
+            colorAxis: {
+                min: 1,
+                minColor: '#1c2128',
+                maxColor: '#238636'
+            },
+            series: [{
+                data: mapData,
+                mapData: Highcharts.maps["custom/world"],
+                joinBy: ['name', 'name'],
+                name: 'Active Users',
+                states: { hover: { color: '#3fb950' } },
+                tooltip: { pointFormat: '{point.name}: {point.value} Users' }
+            }]
+        });
     }
 
     async function sync() {
@@ -212,10 +249,12 @@
                         <td><button class="btn-del" onclick="event.stopPropagation(); deleteUser('${u.id}')"><i class="fa fa-trash-alt"></i></button></td>
                     </tr>`;
             });
+            renderMap(); // Draw map after sync
         }
         for(let key in stats) if(document.getElementById(`c-${key}`)) document.getElementById(`c-${key}`).innerText = stats[key];
     }
 
+    // Modal functions (Unchanged logic)
     function openUserModal(uid) {
         const u = cachedUsers.find(user => user.id == uid);
         if(!u) return;
@@ -225,17 +264,13 @@
         document.getElementById('m-lname').value = u.last_name || '';
         document.getElementById('m-email').value = u.email || '';
         document.getElementById('m-phone').value = u.phone || '';
-        
-        // POPULATE NEW FIELDS
         document.getElementById('m-country').value = u.country || 'N/A';
         document.getElementById('m-created').value = u.created_at ? new Date(u.created_at).toLocaleDateString() : 'N/A';
-
         document.getElementById('m-status').value = u.status || 'Free';
         document.getElementById('m-payment').value = u.payment_status || 'Pending';
         document.getElementById('m-expiry').value = u.expiry_date || '';
         document.getElementById('m-hwid').value = u.hwid || '';
         document.getElementById('m-lkey').value = u.license_key || '';
-        
         document.getElementById('editBtn').style.display = 'inline-block';
         document.getElementById('saveBtn').style.display = 'none';
         document.getElementById('userModal').style.display = 'flex';
@@ -248,7 +283,6 @@
     }
 
     function toggleInputs(en) {
-        // ADDED 'm-country' TO EDITABLE IDS
         const ids = ['m-fname', 'm-lname', 'm-email', 'm-phone', 'm-expiry', 'm-hwid', 'm-lkey', 'm-country'];
         ids.forEach(id => document.getElementById(id).disabled = !en);
     }
@@ -260,7 +294,7 @@
             last_name: document.getElementById('m-lname').value,
             email: document.getElementById('m-email').value,
             phone: document.getElementById('m-phone').value,
-            country: document.getElementById('m-country').value, // UPDATING COUNTRY
+            country: document.getElementById('m-country').value,
             expiry_date: document.getElementById('m-expiry').value,
             hwid: document.getElementById('m-hwid').value,
             license_key: document.getElementById('m-lkey').value
@@ -274,6 +308,15 @@
         await supabaseClient.from('users').update({ [field]: val }).eq('id', uid);
         notify("Status updated");
         sync();
+    }
+
+    async function saveGlobalSettings() {
+        const data = {
+            telegram_url: document.getElementById('set_tg').value,
+            tutorial_url: document.getElementById('set_yt').value
+        };
+        const { error } = await supabaseClient.from('settings').update(data).eq('id', 1);
+        if(!error) notify("Launcher settings updated!");
     }
 
     function closeModal() { document.getElementById('userModal').style.display = 'none'; }
