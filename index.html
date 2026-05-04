@@ -1,0 +1,296 @@
+
+
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RK TRADING | Nexus Admin Panel</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --bg: #0d1117; --sidebar: #010409; --card: #161b22; --border: #30363d; --accent: #238636; --text: #c9d1d9; }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Sidebar */
+        .sidebar { width: 240px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 15px 0; }
+        .logo { padding: 0 20px 20px; border-bottom: 1px solid var(--border); color: #58a6ff; font-weight: bold; font-size: 1.1rem; display: flex; align-items: center; gap: 10px; }
+        .nav-item { padding: 12px 20px; cursor: pointer; display: flex; align-items: center; gap: 12px; color: #8b949e; transition: 0.2s; font-size: 0.9rem; }
+        .nav-item:hover, .nav-item.active { background: #21262d; color: white; border-left: 3px solid #58a6ff; }
+
+        /* Content Area */
+        .main { flex: 1; overflow-y: auto; padding: 30px; }
+        .tab-content { display: none; max-width: 1000px; margin: 0 auto; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Stats Cards */
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .stat-card { background: var(--card); padding: 20px; border-radius: 10px; border: 1px solid var(--border); text-align: center; }
+        .stat-card h3 { margin: 0; font-size: 0.7rem; color: #8b949e; text-transform: uppercase; }
+        .stat-card p { margin: 8px 0 0; font-size: 1.5rem; font-weight: bold; color: #58a6ff; }
+
+        /* Table Styles */
+        .table-container { background: var(--card); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
+        th { background: #21262d; padding: 14px; color: #8b949e; font-weight: 600; }
+        td { padding: 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
+        tr:hover td { background: rgba(88, 166, 255, 0.04); }
+
+        /* COMPACT MODAL - Optimized */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(4px); }
+        .modal { background: var(--card); width: 380px; border-radius: 12px; border: 1px solid var(--border); padding: 20px; box-shadow: 0 15px 40px rgba(0,0,0,0.6); }
+        .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+        
+        .input-group { margin-bottom: 10px; }
+        .input-group label { display: block; margin-bottom: 4px; color: #8b949e; font-size: 0.75rem; font-weight: 500; }
+        .settings-input { width: 100%; padding: 8px 10px; background: #0d1117; border: 1px solid var(--border); color: #c9d1d9; border-radius: 6px; font-size: 0.82rem; box-sizing: border-box; }
+        .settings-input:focus { border-color: #58a6ff; outline: none; }
+        .settings-input:disabled { opacity: 0.6; cursor: not-allowed; border-style: dashed; }
+
+        /* Buttons */
+        .btn-primary { background: #238636; color: white; border: none; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.85rem; }
+        .btn-del { background: transparent; color: #f85149; border: 1px solid #f85149; width: 32px; height: 32px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+        .btn-del:hover { background: #f85149; color: white; }
+
+        #notif-container { position: fixed; bottom: 20px; right: 20px; z-index: 3000; }
+        .notif { background: #238636; color: white; padding: 12px 20px; border-radius: 6px; margin-top: 10px; font-size: 0.85rem; animation: slideIn 0.3s forwards; }
+        @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="notif-container"></div>
+
+<!-- COMPACT & CENTERED MODAL -->
+<div class="modal-overlay" id="userModal">
+    <div class="modal">
+        <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+            <h5 style="margin:0; color:#58a6ff; font-size: 0.95rem;"><i class="fa fa-user-circle"></i> User Details</h5>
+            <button onclick="closeModal()" style="background:none; border:none; color:#8b949e; cursor:pointer;"><i class="fa fa-times"></i></button>
+        </div>
+        
+        <input type="hidden" id="m-uid">
+        
+        <div class="modal-grid">
+            <div class="input-group"><label>First Name</label><input type="text" id="m-fname" class="settings-input" disabled></div>
+            <div class="input-group"><label>Last Name</label><input type="text" id="m-lname" class="settings-input" disabled></div>
+            
+            <!-- NEW FIELDS: COUNTRY & JOINED DATE -->
+            <div class="input-group"><label>Country</label><input type="text" id="m-country" class="settings-input" disabled></div>
+            <div class="input-group"><label>Joined Date</label><input type="text" id="m-created" class="settings-input" disabled></div>
+
+            <div class="input-group" style="grid-column: span 2;"><label>Email Address</label><input type="text" id="m-email" class="settings-input" disabled></div>
+            
+            <div class="input-group">
+                <label style="color:#238636">Tier Status</label>
+                <select id="m-status" class="settings-input" style="border-color:#238636" onchange="quickUpdate('status', this.value)">
+                    <option>Free</option><option>Premium</option><option>Silver</option><option>Gold</option><option>Platinum</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label style="color:#d29922">Payment</label>
+                <select id="m-payment" class="settings-input" style="border-color:#d29922" onchange="quickUpdate('payment_status', this.value)">
+                    <option value="Pending">Pending</option><option value="Success">Success</option>
+                </select>
+            </div>
+
+            <div class="input-group"><label>Phone</label><input type="text" id="m-phone" class="settings-input" disabled></div>
+            <div class="input-group"><label>Expiry</label><input type="date" id="m-expiry" class="settings-input" disabled></div>
+            <div class="input-group" style="grid-column: span 2;"><label>Hardware ID (HWID)</label><input type="text" id="m-hwid" class="settings-input" disabled></div>
+            <div class="input-group" style="grid-column: span 2;"><label>License Key</label><input type="text" id="m-lkey" class="settings-input" disabled></div>
+        </div>
+
+        <div style="margin-top: 15px; display: flex; justify-content: space-between; align-items: center; padding-top: 15px; border-top: 1px solid var(--border);">
+            <button class="btn-del" onclick="deleteUserFromModal()" title="Delete User"><i class="fa fa-trash-alt"></i></button>
+            <div style="display:flex; gap:8px;">
+                <button id="editBtn" onclick="toggleEdit()" class="btn-primary" style="background:#30363d;">Edit</button>
+                <button id="saveBtn" onclick="updateUserData()" class="btn-primary" style="display:none;">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="sidebar">
+    <div class="logo"><i class="fa-solid fa-shield-halved"></i> NEXUS ADMIN</div>
+    <div class="nav-item active" onclick="switchTab('dash-tab')"><i class="fa fa-chart-pie"></i> Analytics</div>
+    <div class="nav-item" onclick="switchTab('user-tab')"><i class="fa fa-users-gear"></i> Users</div>
+    <div class="nav-item" onclick="switchTab('settings-tab')"><i class="fa fa-sliders"></i> Config</div>
+</div>
+
+<div class="main">
+    <div id="dash-tab" class="tab-content active">
+        <div class="summary-grid">
+            <div class="stat-card"><h3>Free</h3><p id="c-free">0</p></div>
+            <div class="stat-card"><h3>Premium</h3><p id="c-premium">0</p></div>
+            <div class="stat-card"><h3>Silver</h3><p id="c-silver">0</p></div>
+            <div class="stat-card"><h3>Gold</h3><p id="c-gold">0</p></div>
+            <div class="stat-card"><h3>Platinum</h3><p id="c-platinum">0</p></div>
+        </div>
+    </div>
+
+    <div id="user-tab" class="tab-content">
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Tier</th>
+                        <th>Payment</th>
+                        <th>Location</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="userList"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="settings-tab" class="tab-content">
+        <div style="background: var(--card); padding: 25px; border-radius: 10px; border: 1px solid var(--border); max-width: 500px;">
+            <div class="input-group">
+                <label>Telegram Link</label>
+                <input type="text" id="set_tg" class="settings-input">
+            </div>
+            <div class="input-group">
+                <label>YouTube Link</label>
+                <input type="text" id="set_yt" class="settings-input">
+            </div>
+            <button onclick="saveGlobalSettings()" class="btn-primary" style="width:100%; margin-top:10px;">Update Launcher</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SB_URL = "https://saxgdwejttuvhtiqkgey.supabase.co";
+    const SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNheGdkd2VqdHR1dmh0aXFrZ2V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MzkyNzMsImV4cCI6MjA5MTAxNTI3M30.jzu1vop6XhdDrgq_SbJ0MxMPAcqt97F1TvDxSKLQ2aY";
+    const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+    let cachedUsers = [];
+
+    function switchTab(id) {
+        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        event.currentTarget.classList.add('active');
+    }
+
+    function notify(msg) {
+        const container = document.getElementById('notif-container');
+        const n = document.createElement('div');
+        n.className = 'notif';
+        n.innerText = msg;
+        container.appendChild(n);
+        setTimeout(() => n.remove(), 3000);
+    }
+
+    async function sync() {
+        const { data: users } = await supabaseClient.from('users').select('*');
+        const { data: config } = await supabaseClient.from('settings').select('*').eq('id', 1).maybeSingle();
+
+        if(config) {
+            document.getElementById('set_tg').value = config.telegram_url || '';
+            document.getElementById('set_yt').value = config.tutorial_url || '';
+        }
+
+        const tbody = document.getElementById('userList');
+        tbody.innerHTML = '';
+        let stats = { free:0, premium:0, silver:0, gold:0, platinum:0 };
+
+        if(users) {
+            cachedUsers = users;
+            users.forEach(u => {
+                const s = (u.status || 'Free').toLowerCase();
+                if(stats.hasOwnProperty(s)) stats[s]++;
+                tbody.innerHTML += `
+                    <tr onclick="openUserModal('${u.id}')">
+                        <td><b>${u.first_name || 'User'}</b><br><small style="color:#8b949e">${u.email}</small></td>
+                        <td><span style="color:#58a6ff">${u.status || 'Free'}</span></td>
+                        <td><span style="color:${u.payment_status=='Success'?'#3fb950':'#d29922'}">${u.payment_status || 'Pending'}</span></td>
+                        <td><small>${u.country || 'N/A'}</small></td>
+                        <td><button class="btn-del" onclick="event.stopPropagation(); deleteUser('${u.id}')"><i class="fa fa-trash-alt"></i></button></td>
+                    </tr>`;
+            });
+        }
+        for(let key in stats) if(document.getElementById(`c-${key}`)) document.getElementById(`c-${key}`).innerText = stats[key];
+    }
+
+    function openUserModal(uid) {
+        const u = cachedUsers.find(user => user.id == uid);
+        if(!u) return;
+        toggleInputs(false);
+        document.getElementById('m-uid').value = u.id;
+        document.getElementById('m-fname').value = u.first_name || '';
+        document.getElementById('m-lname').value = u.last_name || '';
+        document.getElementById('m-email').value = u.email || '';
+        document.getElementById('m-phone').value = u.phone || '';
+        
+        // POPULATE NEW FIELDS
+        document.getElementById('m-country').value = u.country || 'N/A';
+        document.getElementById('m-created').value = u.created_at ? new Date(u.created_at).toLocaleDateString() : 'N/A';
+
+        document.getElementById('m-status').value = u.status || 'Free';
+        document.getElementById('m-payment').value = u.payment_status || 'Pending';
+        document.getElementById('m-expiry').value = u.expiry_date || '';
+        document.getElementById('m-hwid').value = u.hwid || '';
+        document.getElementById('m-lkey').value = u.license_key || '';
+        
+        document.getElementById('editBtn').style.display = 'inline-block';
+        document.getElementById('saveBtn').style.display = 'none';
+        document.getElementById('userModal').style.display = 'flex';
+    }
+
+    function toggleEdit() {
+        toggleInputs(true);
+        document.getElementById('editBtn').style.display = 'none';
+        document.getElementById('saveBtn').style.display = 'inline-block';
+    }
+
+    function toggleInputs(en) {
+        // ADDED 'm-country' TO EDITABLE IDS
+        const ids = ['m-fname', 'm-lname', 'm-email', 'm-phone', 'm-expiry', 'm-hwid', 'm-lkey', 'm-country'];
+        ids.forEach(id => document.getElementById(id).disabled = !en);
+    }
+
+    async function updateUserData() {
+        const uid = document.getElementById('m-uid').value;
+        const data = {
+            first_name: document.getElementById('m-fname').value,
+            last_name: document.getElementById('m-lname').value,
+            email: document.getElementById('m-email').value,
+            phone: document.getElementById('m-phone').value,
+            country: document.getElementById('m-country').value, // UPDATING COUNTRY
+            expiry_date: document.getElementById('m-expiry').value,
+            hwid: document.getElementById('m-hwid').value,
+            license_key: document.getElementById('m-lkey').value
+        };
+        const { error } = await supabaseClient.from('users').update(data).eq('id', uid);
+        if(!error) { notify("Saved successfully"); closeModal(); sync(); }
+    }
+
+    async function quickUpdate(field, val) {
+        const uid = document.getElementById('m-uid').value;
+        await supabaseClient.from('users').update({ [field]: val }).eq('id', uid);
+        notify("Status updated");
+        sync();
+    }
+
+    function closeModal() { document.getElementById('userModal').style.display = 'none'; }
+    
+    async function deleteUser(uid) {
+        if(confirm("Delete this user?")) {
+            await supabaseClient.from('users').delete().eq('id', uid);
+            sync();
+        }
+    }
+
+    function deleteUserFromModal() {
+        deleteUser(document.getElementById('m-uid').value);
+        closeModal();
+    }
+
+    sync();
+</script>
+</body>
+</html>
